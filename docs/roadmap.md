@@ -9,10 +9,13 @@ listed in [verification](verification.md); design details live in
 
 - Generic Linux kernel/initramfs discovery and ordinary ZFS-root boot.
 - Explicit hidden passphrase unlock, including encrypted Arch root and snapshot-clone boot.
-- NixOS Bootspec generation selection with `/nix` in the selected root.
+- NixOS Bootspec generation selection with `/nix` in the selected root, named
+  specialisations and a preferred default variant.
 - Native NixOS install hook for prepared generations and runtime initrd secrets.
 - Snapshot inspection, owned writable boot clones, and ordinary-mode rollback,
   persistent clones and promotion.
+- Countdown and immediate autoboot of the unique bootfs default.
+- Experimental hibernation/resume with plain or LUKS2 swap and verified cancellation.
 - Search, target details, keyboard help and compact-console layouts.
 - PID 1 supervision, console restoration and bounded recovery after failure.
 - Reproducible Nix images, portable/host-only profiles and a persistent VM harness.
@@ -41,10 +44,9 @@ Those operations belong to the selected OS. See [TPM ownership](tpm.md),
 
 ## Boot support and release work
 
-- Automatic key-source handling and raw/hex-key input beyond passphrase unlock.
+- Interactive raw/hex-key input and non-local key locations.
 - Separate `/nix` layouts.
 - Locked/degraded pool recovery and clear diagnostics for unsupported layouts.
-- Explicit autoboot policy and timeout behavior.
 - Deployment, signing-key rotation and trusted recovery packaging.
 - Published compatibility matrix and physical boot acceptance.
 

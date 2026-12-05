@@ -7,6 +7,8 @@
 - [Building images](build.md): Nix outputs, hardware profiles, NixOS integration
   and userspace choices.
 - [Configuration](configuration.md): immutable JSON, Nix options and defaults.
+- [NixOS deployment](nixos-deployment.md): native generation publication,
+  specialisations, EFI publication and independent rescue.
 - [Arch and Framework deployment](arch-deployment.md): encrypted roots, owner
   authorization and the Insyde recovery module profile.
 
@@ -16,6 +18,8 @@
 - [Secure Boot and verified boot](secure-boot-model.md): artifact trust,
   BootAuthorization, argument/root policy and recovery.
 - [TPM and measured boot](tpm.md): loader measurements, OS-owned setup and logs.
+- [Hibernation and resume](hibernation-design.md): saved sessions, encrypted
+  swap, protected-boot architecture and cancellation.
 - [Signing and protected tests](security-testing.md): owner tooling and
   disposable OVMF/swtpm scenarios.
 

@@ -20,8 +20,8 @@ manager, not a native UEFI ZFS implementation.
   Smoke owns its child and reaps it on every return path. Use fresh run folders.
 - Do not attach host disks or include host caches, keys, hostid or configuration.
   Test SSH is opt-in, key-only, with host forwarding bound to 127.0.0.1.
-- Check cargo fmt --all --check, cargo test --workspace --locked,
-  cargo clippy --workspace --all-targets --locked -- -D warnings.
+- Check cargo fmt --all --check, cargo test --workspace --all-features --locked,
+  cargo clippy --workspace --all-targets --all-features --locked -- -D warnings.
   Boot/image/input changes also need cargo xtask smoke against a fresh run.
 - Preserve run artifacts on failure. State what VM checks passed and what remains
   unimplemented; VM boot does not establish physical boot or Secure Boot.

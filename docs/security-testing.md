@@ -122,7 +122,8 @@ Images built with the former loader-owned `image.pcrPublicKey` option must be
 rebuilt; the publisher rejects obsolete images containing `pcr-public.pem`.
 
 TPM-enabled loader startup reads SHA-256 PCR15 through sysfs. It creates no
-persistent SRK/NV indices and leaves PCR11 at the systemd-stub UKI measurement.
+persistent SRK/NV indices (the opt-in hibernation kernel's own NV index aside)
+and leaves PCR11 at the systemd-stub UKI measurement.
 Only the verified target-prepared event extends PCR15, using the ordinary Nix
 systemd `systemd-pcrextend` helper. The selected OS owns SRK/NvPCR initialization
 and all PCR11 OS phase events. If it uses signed-policy NvPCRs, its owner must

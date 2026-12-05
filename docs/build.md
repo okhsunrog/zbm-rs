@@ -89,8 +89,9 @@ and checks that legacy aliases produce the same JSON.
 
 Release builds use size optimization, FatLTO, one codegen unit and panic unwinding.
 The default image uses glibc, zstd-19, eudev and ZFS without optional URL fetching.
-Native ZFS encryption with local keys is included; HTTPS keylocations require
-the full-userspace profile. Interactive encrypted-BE unlock remains on the roadmap.
+Native ZFS encryption with local keys and interactive passphrase unlock are
+included. The manager uses only local `file://` keylocations; the full-userspace
+profile merely builds ZFS with URL fetching.
 
 | Output | Purpose |
 | --- | --- |

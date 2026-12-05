@@ -189,7 +189,8 @@ or command-line property. Arch's separate generic-Linux path is unchanged.
 
 `nix build .#checks.x86_64-linux.native-nixos` exercises an encrypted disposable
 pool through the real installation hook, first boot with an early home mount,
-missing-secret rollback, actual updated-generation boot and snapshot-clone boot.
+missing-secret rollback, actual boot of its `updated` specialisation and
+snapshot-clone boot.
 The test also checks quoted Bootspec parameters and absence of duplicate sysroot
 units. The protected NixOS fixture uses prepared copies while leaving the source
 kernel and initrd untouched; signed OVMF/swtpm handoff verifies ordinary and

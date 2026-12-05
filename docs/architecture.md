@@ -42,8 +42,8 @@ root; only the private answer frame carries a zeroized passphrase. File keys are
 briefly staged in root-only RAM files and removed, including stale broker caches
 on protected restart. No secrets enter telemetry or persistent failure reports.
 Menu/countdown/immediate policy comes only from the signed image. Ordinary JSON
-settings do not affect Rust compilation; only the compiled security mode and
-explicit diagnostic ESP bind the executable. See [configuration](configuration.md).
+settings do not affect Rust compilation; only the compiled security mode,
+explicit diagnostic ESP and continuous-diagnostics flag bind the executable. See [configuration](configuration.md).
 
 System battery charge and status are read from Linux power-supply sysfs every
 second, including while entering a passphrase. Peripheral and absent batteries
@@ -120,7 +120,7 @@ it spawns current_exe() as a fresh manager generation. Outside initramfs the
 normal entry is manager; --manager --preview is explicit development mode.
 
 The supervisor lifecycle uses std/libc and the small private protocol. It also
-reads the image-owned typed JSON once through the shared config schema; it never
+reads the image-owned typed JSON through the shared config schema; it never
 initializes Tokio, Ratatui or ZFS application state.
 It mounts proc/sys/dev/run/tmp/devpts plus EFI/securityfs when available, runs the image's driver/udev bootstrap child,
 saves tty1 state and supervises managers and emergency shells. The manager owns
@@ -155,7 +155,8 @@ without remounting /run or duplicating the completed bootstrap. If recovery itse
 fails, PID 1 requests reboot; an unsuccessful reboot leaves a bounded-delay
 recovery retry loop. Production has no supervisor fault injection hooks.
 
-The shell behavior above applies only to `off`. The implemented enforced branch
+The shell behavior above applies only to `off` without a protected saved session;
+a pending session also gets protected recovery. The implemented enforced branch
 replaces shell recovery, including last-ditch errors, with restart (only after
 successful early security setup), reboot and poweroff. A failed setup does not
 enter an automatic reboot loop. The signed OVMF synthetic-handoff scenario
@@ -170,7 +171,7 @@ Reboot, PowerOff or KexecStarting. Packets are bounded and validated. Both ends 
 CLOEXEC by default; only the child's endpoint is cleared in pre_exec, and manager
 entry immediately restores CLOEXEC before runtime creation or spawning tools.
 PID 1 watches the actual process lifetime rather than waiting for socket EOF.
-After intent, manager exit is bounded (2 seconds; 30 for a future kexec attempt).
+After intent, manager exit is bounded (2 seconds; 30 after `KexecStarting`).
 
 Shutdown requests are acted upon only after clean manager termination. Successful
 kexec leaves the old kernel; returning after KexecStarting is failed handoff and
@@ -288,4 +289,4 @@ establish physical boot or Secure Boot.
 ## Configuration
 
 See configuration.md: Nix generates an immutable JSON file, validated on the build
-host and read once by each runtime role. Normal changes rebuild the EFI.
+host and read by each runtime role. Normal changes rebuild the EFI.

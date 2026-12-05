@@ -69,9 +69,11 @@ ownership records. `KexecStarting` distinguishes failed handoff from an ordinary
 manager crash. These safeguards alone do not authenticate Bootspec, initramfs or
 the command line; the enforced broker supplies that authorization.
 
-Initial NixOS support uses `org.nixos.bootspec.v1`. Specialisations and extra
-initrd extensions remain outside the initial path; `initrdSecrets` execution is
-rejected. Installed-OS scripts must not run inside the trusted loader to prepare
+Initial NixOS support uses `org.nixos.bootspec.v1`. Named specialisations
+(`org.nixos.specialisation.v1`) are discovered as separate targets; the
+`org.nixos.extra-initrd.v1` extension is still rejected. The loader never
+executes `initrdSecrets`: a generation declaring it boots only from the install
+hook's prepared copy. Installed-OS scripts must not run inside the trusted loader to prepare
 an initramfs. Linux and NixOS argument parsing have different current limits;
 parsing an argument successfully is not authorization to boot it.
 
@@ -370,8 +372,8 @@ must reproduce instead of relying on unsigned boot success:
   required controls; use validation or a separately configured loader variant.
 - Authentication attempts and BE discovery are separate state transitions. A
   loaded ZFS key is not owner authorization for a shell. Failed unlock must remain
-  retryable without stale discovery state or endless password/error loops. Unlock
-  UI is still unimplemented; its tests belong to the recovery milestone.
+  retryable without stale discovery state or endless password/error loops. Hidden
+  passphrase unlock with cancellation and retry is implemented and VM-tested.
 - Insyde firmware can lose EFI variable enumeration while known-variable reads
   still work. An empty listing is not Secure Boot disabled. A compatibility
   provider must be explicit, DMI-scoped, signed for the selected loader kernel,
@@ -379,7 +381,8 @@ must reproduce instead of relying on unsigned boot success:
   clear the TPM or relax verification automatically after an enumeration failure.
 - TPM NV space is limited. The installed OS chooses and initializes its NvPCRs
   using its own policy and priorities. The loader never allocates NV indices,
-  creates a persistent SRK or reserves hardware/login/cryptsetup/verity indices.
+  creates a persistent SRK or reserves hardware/login/cryptsetup/verity indices;
+  the opt-in hibernation kernel separately provisions its RFC-specific NV index.
   Ordinary TPM availability and verified boot remain separate capabilities.
 
 TPM support includes a read-only TPM2 readiness probe and measurement of the
@@ -454,8 +457,9 @@ The following are not required for the initial enforced image:
   such a toggle. There is no automatic permission merely because Secure Boot is off.
 - Owner-authenticated administrative shell/recovery and optional development-image
   packaging, without production-signing a bypass.
-- Authenticated automatic ZFS unlock and rollback-resistant state. TPM measured
-  boot is active work above; installed-OS NvPCRs remain OS-owned. Measurements
+- Authenticated automatic ZFS unlock and rollback-resistant state. Prepared-target
+  TPM measurement is implemented above, its log transport is not; installed-OS
+  NvPCRs remain OS-owned. Measurements
   and PCR logs alone are not attestation. Reading encrypted boot inputs still requires explicit normal
   passphrase unlock, which must not authorize administrative recovery.
 - Whole-root integrity policy, target-wide IMA appraisal, and shim/MOK support.

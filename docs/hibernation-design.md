@@ -15,7 +15,9 @@ It must not be advertised as making ZFS hibernation safe.
 Keep the pools, environments, generations/kernels and snapshot views. There is no
 new startup question or automatic action. A recognized session selects
 its exact environment/target by default. Menu/countdown/immediate retain their
-existing timing. Enter on that target resumes; the footer says Resume. Unlock
+existing timing. Enter on that target resumes; the footer says Resume. A low
+battery adds one confirmation before the resume handoff and stops automatic
+resume; see [architecture](architecture.md). Unlock
 uses the existing password panel. Cancelling the countdown or navigating does
 not cancel the saved session.
 
@@ -54,7 +56,7 @@ Linux header parsing, boot-record storage, artifact checks and image cancellatio
 The TUI coordinator calls it directly in ordinary mode and through the existing
 privileged broker in enforced mode; there is no external service or socket
 protocol. PID 1 uses the same status for recovery. Target initramfs uses the same
-binary and module through `--resume-restore`.
+binary and module through `--resume-restore-config`.
 
 Runtime imports are read-only at pool level while a saved session exists,
 including broker rediscovery. An already writable import is refused. Configured
@@ -94,8 +96,9 @@ is boot routing metadata, not a ZFS cookie or an authenticated memory image.
 Image detection uses the actual kernel signature. A missing/invalid boot record
 leaves a cancellable image with Resume unavailable; it never guesses a target.
 Consent is bound to a hash of the current header. Cancellation reopens the block
-device exclusively (rejecting active swap), rechecks the header, restores only
-the original SWAPSPACE2 signature, syncs, and reads back the result. Interrupted
+device exclusively (rejecting active swap), rechecks the header, clears any
+owned boot record, restores the original SWAPSPACE2 signature, syncs, and reads
+back the result. Interrupted
 attempt metadata, including damaged owned records, is cleared under the same
 explicit cancellation consent. It preserves
 the payload; this is invalidation, not secure erasure. Unknown signatures and

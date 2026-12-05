@@ -5,15 +5,18 @@ Selection and inspection are separate from booting or changing ZFS data.
 
 ## Linux and NixOS boot paths
 
-Enter on a pool explicitly imports it without force and discovers boot environments.
+Startup imports every discovered pool without force under the image import
+policy and lists their boot environments; F8 shows pools, where Enter imports
+one manually.
 The list follows ZFSBootMenu visibility: `mountpoint=/` unless
 `org.zfsbootmenu:active=off`, or `mountpoint=legacy` with `active=on` (including
-inherited values). `bootfs` marks and selects the default BE; it never triggers
-automatic boot. Eligible datasets with available keys are mounted read-only; hidden and
-non-root datasets are not mounted. Locked or `canmount=off` candidates remain
-visible with a diagnostic. Enter on a locked passphrase BE opens hidden unlock
-input; Escape cancels and no stored keylocation is opened. After unlock, Enter
-opens its Linux kernels or NixOS generations; B goes back.
+inherited values). `bootfs` marks and selects the default BE; it boots
+automatically only when `boot.mode` is `countdown` or `immediate`. Eligible datasets with available keys are mounted read-only; hidden and
+non-root datasets are not mounted, except a keysource dataset read for its key file. Locked or `canmount=off` candidates remain
+visible with a diagnostic. Enter on a locked BE first tries its local `file://`
+keylocation and keysource, then opens hidden passphrase input; Escape cancels.
+After unlock, Enter boots its default target; K opens its Linux kernels or NixOS
+generations; B goes back.
 An individual mount or Bootspec failure leaves other BEs and generations
 available. Rejected generations retain their generation number and diagnostic.
 Enter on a generation resolves its Bootspec,
@@ -33,17 +36,19 @@ The NixOS backend assumes that /nix/store and /nix/var/nix/profiles are in the
 selected root filesystem. Separate /nix datasets and extra-initrd Bootspec
 extensions are unsupported. Runtime initrd secrets require prepared artifacts.
 Named specialisations appear beside their parent generation in the target list;
-the default remains the current profile's main configuration. Each variant uses
+the default remains the current profile's main configuration unless
+`nixos.preferred_specialisation` names an available variant. Each variant uses
 its own Bootspec, prepared inputs and explicit data mounts.
 A configured root different from the selected dataset requires an automatically
 recognized systemd initrd for root override; scripted NixOS initrd root override
 is unsupported. No target initrd is rewritten.
 Discovery itself remains non-mutating. Boot actions are unavailable in local
-preview mode. Autoboot is not implemented.
+preview mode. Autoboot follows `boot.mode` (`countdown` or `immediate`); see
+[configuration](configuration.md#startup-and-zfs-compatibility).
 
 Linux ZBM properties do not override NixOS Bootspec. Pool
 `org.zfsbootmenu:readonly` and the image import policy govern mutations.
-Automatic ZBM keysource handling, raw/hex key input, duplicate via send/receive and some other ZBM
+Interactive raw/hex key input, non-local keylocations, duplicate via send/receive and some other ZBM
 features are still unimplemented; this is not full ZBM feature parity.
 
 ## Snapshots and recovery
@@ -69,7 +74,7 @@ boot uses the selected dataset via the native root prefix. NixOS clone boot
 inspects the actual `/init` in a bounded newc initramfs (uncompressed, gzip or
 zstd, up to 512 MiB as a file and unpacked; xz is refused) and requires systemd
 initrd, with the Nix store in the root dataset; additional initrd mounts such as
-a separate /usr remain unsupported. The legacy
+a separate /usr need an initrd with the native NixOS root generator. The legacy
 `programs.zbm-rs.snapshotBoot.enable` option is a compatibility no-op.
 Rollback and persistent clone/promotion do not depend on this initrd check.
 
@@ -134,9 +139,9 @@ revalidates the boot inputs. Rejected generations can be inspected but cannot bo
 - Footer hints follow the active mode: Enter keeps a search filter, Esc clears
   it, and unavailable primary actions are labelled explicitly. Long notices can
   be read in full in Details.
-- Existing Enter/B/T/C/D/R/S/N/P/Q bindings remain available outside search.
-  F4 Shell, F5 Rescan, F6 Restart manager and F10 Power off provide function-key
-  alternatives; recovery remains available during search and pending operations.
+- Existing Enter/B/K/T/C/D/R/S/N/P/Q bindings remain available outside search.
+  F4 Shell, F5 Rescan, F6 Restart manager, F8 Pools and F10 Power off provide
+  function-key alternatives; recovery remains available during search and pending operations.
 - D opens a confirmation before discarding a prepared owned clone. Esc cancels;
   Enter confirms. Clone ownership and non-recursive destruction stay in core.
 
@@ -154,7 +159,7 @@ status, kernel-argument editing, diff or other unimplemented ZBM actions.
 | Encrypted boot environment requiring interactive unlock | Passphrase input; ordinary Arch root and writable snapshot-clone boot tested in disposable VMs. The target initramfs must support its own unlock after kexec. |
 | NixOS specialisations | Named variants of each generation; parent installation prepares their runtime secrets and boot inputs. |
 | Separate `/nix` or extra-initrd Bootspec extensions | Unsupported. |
-| Automatic boot timeout | Reserved configuration; not implemented. |
+| Automatic boot (`boot.mode` countdown or immediate) | Boots the unique bootfs default after unlock and discovery; any menu key cancels. |
 
 Read [verified boot](secure-boot-model.md) for protected-mode policy and
 [the roadmap](roadmap.md) for planned layouts and actions.

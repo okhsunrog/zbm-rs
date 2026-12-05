@@ -37,8 +37,9 @@ The image build runs `--validate-config` before packaging JSON into the initramf
 Changing ordinary JSON settings reuses the same Rust executable; rebuilding,
 signing and deploying the EFI image is still necessary. An unchanged loader
 kernel and its modules are reused too. Cargo receives only `ZBM_RS_BUILD_POLICY`,
-a small JSON object with `security_mode` and `diagnostic_esp_partuuid`. These two
-values remain compiled invariants, so changing either rebuilds the executable.
+a small JSON object with `security_mode`, `diagnostic_esp_partuuid` and
+`continuous_diagnostics`. These three values remain compiled invariants, so
+changing any of them rebuilds the executable.
 The full configuration never enters that build input. `nix/check-config.py` checks
 runtime validation and Cargo reuse; the `config-binary-reuse` Nix check also
 compares actual derivation paths for changed image settings and compiled policy.
@@ -53,11 +54,12 @@ compares actual derivation paths for changed image settings and compiled policy.
 | `ui.show_snapshots` | `true` | enable snapshot browsing from the BE list |
 | `ui.title` | `null` | optional heading; <=256 bytes, no control characters |
 | `manager.restart_limit` | `2` | 0..8; rapid failure threshold entering recovery |
-| `diagnostics.esp_partuuid` | `null` | opt-in GPT partition UUID for failure-only FAT reports; compiled into the image as well as validated JSON |
+| `diagnostics.esp_partuuid` | `null` | opt-in GPT partition UUID for FAT failure reports and continuous recording; compiled into the image as well as validated JSON |
+| `diagnostics.continuous` | `false` | requires `diagnostics.esp_partuuid`; continuously syncs bounded logs to that ESP; compiled into the image |
 | `zfs.import_policy` | `host-id` | host-id or read-only; automatic startup import, never force |
 | `nixos.preferred_specialisation` | `null` | preferred named variant of the default generation; missing variant falls back to that generation; never overrides a saved session |
 | `nixos.generation_limit` | `20` | 1..512; maximum generations per root or snapshot; the current profile, a saved hibernation session and the generation pinned by `zbm-pin-booted.service` are always listed |
-| `resume.device` | `null` | explicit plain GPT partition or LUKS2 identity; experimental, security off and ESP logging disabled |
+| `resume.device` | `null` | explicit plain GPT partition or LUKS2 identity; experimental; ESP logging must be disabled; `enforce` needs the TPM-authenticated kernel and a signed resume policy |
 | `resume.role` | `resume` | `cancel-only` disables restoration for independent rescue while retaining image detection and confirmed invalidation |
 | `resume.credential` | `null` | required for LUKS2; only `zfs-unlock` with a pinned decimal pool GUID and encryption root |
 | `resume.swap_partuuid` | `null` | legacy dedicated plain swap; mutually exclusive with `resume.device` |
@@ -91,9 +93,10 @@ can still prevent persistence. A successful boot leaves the last failure intact.
 ## Nix integration
 
 Runtime options are under `programs.zbm-rs.settings`: `boot.mode`, `boot.timeout`, `boot.preferredPoolGuid`,
-`ui.showSnapshots`, `ui.title`, `manager.restartLimit`, `zfs.importPolicy`,
-`nixos.generationLimit`, `nixos.preferredSpecialisation` and `kernelArgs`. Image packaging uses `image.profile`
-and `image.hardwareManifest`. The former top-level names remain renamed aliases.
+`ui.showSnapshots`, `ui.title`, `manager.restartLimit`, `diagnostics.espPartuuid`,
+`diagnostics.continuous`, `zfs.importPolicy`, `nixos.generationLimit`,
+`nixos.preferredSpecialisation`, `resume.policy`, `resume.swapPartuuid` and `kernelArgs`.
+Image packaging uses `image.profile`, `image.hardwareManifest` and `image.microcodeInitrd`. The former top-level names remain renamed aliases.
 lib.mkImage accepts loaderConfig as a JSON-compatible Nix attrset. It goes through
 the same Rust schema validation as checked-in fixtures. Production uses
 default.json, the SSH/lifecycle test image uses test.json unless overridden.

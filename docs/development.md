@@ -142,7 +142,7 @@ bounded failure report on the explicitly selected ESP; see
 [configuration](configuration.md). The lifecycle scenario hotplugs a disposable
 GPT/FAT disk, injects errors, shuts the VM down, then reads the report from the
 disk image on the host. It also verifies readiness with an unusable UART node.
-Host tools `sfdisk`, `mkfs.fat` and `mtype` are required for this scenario.
+Host tools `sfdisk`, `mkfs.fat`, `mtype` and `mcopy` are required for this scenario.
 
 `screen` returns instrumented application state. `screen --text` reads the actual
 virtual terminal through `/dev/vcs1`; PNG capture is a separate observation.
@@ -162,8 +162,8 @@ then resumes it. Preserve logs and captures from failed runs for diagnosis.
 - Discovery reads state. Import, mount, key loading and destructive operations
   require an explicit action and policy.
 
-The ordinary CI workflow builds Nix images and runs unsigned lifecycle, SCSI,
-NixOS-root and snapshot scenarios. Protected-image tests use the separate
+The ordinary CI workflow builds Nix images and runs unsigned lifecycle/failure,
+resume, SCSI, NixOS-root, native-NixOS, specialisation and snapshot scenarios. Protected-image tests use the separate
 [owner signing and Secure Boot workflow](security-testing.md).
 
 [Repository instructions](AGENTS.md) record the detailed maintenance rules.

@@ -24,7 +24,9 @@ UEFI -> systemd-stub -> zbm-rs kernel/initramfs -> kexec -> OS kernel/initramfs 
 | Extend OS phases in PCR11 | Selected OS | Its initramfs/userspace controls `enter-initrd`, `leave-initrd` and later phases. |
 
 The loader does not allocate NV indices, create a persistent SRK, measure hardware
-identity into NvPCRs or extend OS phase events in PCR11. Limited NV capacity and
+identity into NvPCRs or extend OS phase events in PCR11. The opt-in hibernation
+kernel is separate: it provisions and protects its RFC-specific NV index (see
+[hibernation design](hibernation-design.md)). Limited NV capacity and
 OS-specific NvPCR setup failures are handled by the OS's own policy. TPM-dependent
 ZFS unlock, remote attestation and rollback resistance are not implemented.
 
