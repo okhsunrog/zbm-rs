@@ -11,8 +11,15 @@ The series moved from Linux 7.2.9 to 7.3 on 5 December 2026. Linux 7.3 already
 contains the TPM header and `tpm_buf` prerequisites, so the former patches
 0001–0007 and the 7.2-only fix 0025 are gone; the remaining 20 patches keep
 their numbers. They apply cleanly to Linux 7.3.7, and the compilation preflight,
-the full kernel build and the matching ZFS 2.4.5 module build pass. The results
-below were measured with the 7.2.9 backport (patches 0001–0028).
+the full kernel build and the matching ZFS 2.4.5 module build pass.
+
+The Framework's production 7.3.7 kernel and owner-signed modules then passed
+the kernel-mechanics tests in CRB/SHA-256 VMs: the EFI/kexec probe, RAM
+restoration with rejection of a modified signature, and the compressed
+TPM-absence and retry cycle for both hibernation and suspend-then-hibernate.
+The complete enforced Secure Boot chain and the physical cycles have not been
+repeated on 7.3; the results below were measured with the 7.2.9 backport
+(patches 0001–0028).
 
 As of 1 November 2026, the full Linux 7.2.9 kernel and matching ZFS 2.4.4 build
 with patches 0001–0028 passed. The VM build uses a disposable public certificate and retains
