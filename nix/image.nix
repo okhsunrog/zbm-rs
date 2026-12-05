@@ -95,7 +95,8 @@ let
     src = rustSource;
     cargoLock.lockFile = rustSource + "/Cargo.lock";
     nativeBuildInputs = [ runtimePkgs.pkg-config ];
-    buildInputs = [ runtimePkgs.openssl ];
+    # Nixpkgs makes zstd-sys link the system library instead of its bundled copy.
+    buildInputs = [ runtimePkgs.openssl runtimePkgs.zstd ];
     cargoBuildFlags = [ "-p" "zbm-rs" ];
     cargoTestFlags = [ "-p" "zbm-rs" "-p" "zbm-core" ];
     buildFeatures = lib.optional testProfile "vm-test";

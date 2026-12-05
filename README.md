@@ -109,7 +109,7 @@ unchanged while hibernated, so the integration remains experimental and disabled
 by default.
 
 See the [hibernation design and NixOS configuration](docs/hibernation-design.md),
-[kernel patches](nix/patches/hibernation-tpm-7.2.9/README.md) and
+[kernel patches](nix/patches/hibernation-tpm-7.3/README.md) and
 [verification results](docs/verification.md).
 
 ## Relationship to ZFSBootMenu

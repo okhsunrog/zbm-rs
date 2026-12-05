@@ -21,7 +21,7 @@ pkgs.testers.runNixOSTest {
     import json, shlex
     machine.start()
     machine.wait_for_unit("multi-user.target")
-    machine.succeed("sgdisk --new=1:0:0 --typecode=1:ef00 --partition-guid=1:ed5d4b72-0aac-48d3-8f89-43362d952ca0 /dev/vdb; blockdev --rereadpt /dev/vdb; udevadm settle; mkfs.vfat /dev/vdb1")
+    machine.succeed("sgdisk --new=1:0:0 --typecode=1:ef00 --partition-guid=1:ed5d4b72-0aac-48d3-8f89-43362d952ca0 /dev/vdb; udevadm settle; mkfs.vfat /dev/vdb1")
     machine.succeed("mkdir -p /root/efi-test /mnt/esp; mount /dev/vdb1 /mnt/esp; mkdir -p /mnt/esp/EFI/foreign; printf keep > /mnt/esp/EFI/foreign/existing.EFI")
     machine.succeed("openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=disposable-efi-test/ -keyout /root/efi-test/key.pem -out /root/efi-test/cert.pem -days 1 >/dev/null 2>&1")
     machine.succeed("cp ${pkgs.systemd}/lib/systemd/boot/efi/linuxx64.efi.stub /root/efi-test/rescue.efi; sbsign --key /root/efi-test/key.pem --cert /root/efi-test/cert.pem --output /root/efi-test/main.efi /root/efi-test/rescue.efi")

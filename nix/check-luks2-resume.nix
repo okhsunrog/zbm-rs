@@ -13,7 +13,7 @@ let
     };
     cargoLock.lockFile = ../Cargo.lock;
     nativeBuildInputs = [ pkgs.pkg-config ];
-    buildInputs = [ pkgs.openssl ];
+    buildInputs = [ pkgs.openssl pkgs.zstd ];
     cargoBuildFlags = [ "-p" "zbm-core" "--example" "resume-device-probe" ];
     doCheck = false;
     installPhase = ''

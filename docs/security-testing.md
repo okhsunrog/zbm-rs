@@ -45,7 +45,7 @@ Private fixture signing keys remain outside the guest and Git.
 
 ## Authenticated hibernation chain
 
-The experimental Linux 7.2.9 backport has its own
+The experimental Linux 7.3 patch series has its own
 [architecture and acceptance boundary](hibernation-design.md). Kernel-mechanics
 tests use `lib.mkTpmHibernationProbe` and `lib.mkTpmHibernationTest` with matching
 public signed kernel/module artifacts. Their default restore test retains the

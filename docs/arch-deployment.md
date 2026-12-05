@@ -92,7 +92,7 @@ enter the derivation; no DKMS state, private signing keys or host ZFS cache ente
 the image. Pin the source revision in the consuming configuration.
 
 The profile uses the pinned flake's latest kernel series (the module source needs
-Linux 7.2 Rust APIs), configures enforced kernel trust and builds the module against
+Linux 7.3 Rust APIs), configures enforced kernel trust and builds the module against
 the **final loader kernel**. Its DMI guard rejects other machines. Modprobe receives
 `expose=1` through image-owned configuration and runs before Secure Boot/IMA
 readiness. A required-module failure stops bootstrap. Recovery changes in-memory

@@ -10,8 +10,8 @@ let
       input = builtins.path { path = sourceDirectory + "/${file}"; name = "insyde-${file}"; };
     in "cp ${pkgs.lib.escapeShellArg "${input}"} $out/${file}") files}
   '';
-in assert pkgs.lib.assertMsg (pkgs.lib.versionAtLeast kernel.version "7.2")
-  "The maintained recovery source requires Linux >= 7.2 Rust module APIs; select a matching loader kernel";
+in assert pkgs.lib.assertMsg (pkgs.lib.versionAtLeast kernel.version "7.3")
+  "The maintained recovery source requires Linux >= 7.3 Rust module APIs; select a matching loader kernel";
 pkgs.stdenv.mkDerivation {
   pname = "zbm-insyde-efivarfs";
   version = "0.1.0";
@@ -24,11 +24,16 @@ pkgs.stdenv.mkDerivation {
       echo 'The Framework recovery module requires a Rust-enabled loader kernel' >&2
       exit 1
     }
-    make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build M="$PWD" modules
+    make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build M="$PWD" \
+      ${pkgs.lib.escapeShellArgs kernelPackages.kernelModuleMakeFlags} modules
     runHook postBuild
   '';
+  # kbuild's install also writes the per-module certificate (.ko.cer) that
+  # Nixpkgs' aggregateModules merges; the owner signature is added later.
   installPhase = ''
-    install -Dm444 insyde_efivarfs.ko $out/lib/modules/${kernel.modDirVersion}/extra/insyde_efivarfs.ko
+    make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build M="$PWD" \
+      ${pkgs.lib.escapeShellArgs kernelPackages.kernelModuleMakeFlags} \
+      INSTALL_MOD_PATH=$out INSTALL_MOD_DIR=extra DEPMOD=true modules_install
   '';
   meta.license = pkgs.lib.licenses.gpl2Only;
 }

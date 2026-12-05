@@ -1,11 +1,18 @@
-# Experimental TPM-authenticated hibernation backport
+# Experimental TPM-authenticated hibernation patches
 
 This is a source port of Matthew Garrett's 17-patch **RFC**,
 [Make hibernation work with lockdown, 8 October 2026](https://www.mail-archive.com/linux-efi@vger.kernel.org/msg13028.html),
-to Linux **7.2.9**. It keeps the native kernel swap-image backend. It does not
+to Linux **7.3**. It keeps the native kernel swap-image backend. It does not
 use Sean Rhodes's userspace encrypted-snapshot series.
 
 ## Status
+
+The series moved from Linux 7.2.9 to 7.3 on 5 December 2026. Linux 7.3 already
+contains the TPM header and `tpm_buf` prerequisites, so the former patches
+0001–0007 and the 7.2-only fix 0025 are gone; the remaining 20 patches keep
+their numbers. They apply cleanly to Linux 7.3.7, and the compilation preflight,
+the full kernel build and the matching ZFS 2.4.5 module build pass. The results
+below were measured with the 7.2.9 backport (patches 0001–0028).
 
 As of 1 November 2026, the full Linux 7.2.9 kernel and matching ZFS 2.4.4 build
 with patches 0001–0028 passed. The VM build uses a disposable public certificate and retains
@@ -72,25 +79,11 @@ hardware validation. LUKS unlock never substitutes for RAM authentication.
 
 ## Patch order and provenance
 
-`0001` through `0007` are upstream TPM prerequisites needed by the RFC's header
-and buffer APIs. Their original commit identifiers are:
-
-| Patch | Upstream commit |
-| --- | --- |
-| 0001 | `e06f28d32f31206c0be32a08b0273e26cfc1fc92` |
-| 0002 | `7a5ec92813bc794ab3674aab993fe8f8b5cee9f0` |
-| 0003 | `88c5a62c3af7ca6f36dc6ffc52bcfb29cd2990cb` |
-| 0004 | `0b9551c189518544b65000a234277298e931c8f3` |
-| 0005 | `065cfba1f4545e5948a2ddc5888a27c7641d5bfc` |
-| 0006 | `3d9e043dab0a038a53a43570f60bbf4b1e27d63f` |
-| 0007 | `55ba91d4c54ab31ee8387bae40e799de467f8269` |
-
 `0008` through `0024` contain the RFC in its original order. Each patch retains
-its original author, commit message and upstream link; prerequisite contexts
-are adapted to 7.2.9. `0025` preserves the existing `TPM_MAX_RNG_DATA` response
-bound and the TPM 1.2 capability types (`cap_t` and their structures/enums) after
-the TPM2 header split. The initial adaptation had removed these still-used
-definitions. Both fixes retain the original 7.2.9 types and limits.
+its original author, commit message and upstream link. The numbers `0001`
+through `0007` belonged to upstream TPM prerequisites that Linux 7.3 includes,
+and `0025` restored 7.2 definitions that the backported header split had
+removed.
 
 `0026` keeps the EFI initrd configuration table in ACPI reclaim memory rather
 than reclaimable loader data. Otherwise the incoming kexec kernel can zero an

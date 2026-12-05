@@ -58,6 +58,6 @@ let
   });
 in
 assert lib.assertMsg (trustedCertificates != []) "Enforced loader kernel needs public trust certificates";
-assert lib.assertMsg (!hibernationTpmSignature || kernelPackages.kernel.version == "7.2.9")
-  "The experimental TPM hibernation backport is pinned to Linux 7.2.9.";
+assert lib.assertMsg (!hibernationTpmSignature || lib.versions.majorMinor kernelPackages.kernel.version == "7.3")
+  "The experimental TPM hibernation patches target Linux 7.3.";
 pkgs.linuxPackagesFor protectedKernel
