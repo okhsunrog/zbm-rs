@@ -5,11 +5,23 @@ use std::{
     io::{self, Read},
     path::Path,
 };
-const LIMIT: u64 = 128 * 1024 * 1024;
+/// Applies to the file and to each decompressed archive. Both are held in
+/// memory while inspecting, so this also bounds the privileged allocation.
+const LIMIT: u64 = 512 * 1024 * 1024;
 fn invalid() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
         "Unsupported or malformed initrd archive",
+    )
+}
+/// Size is a supported-layout limit, not corruption: say so and name the limit.
+fn too_large(what: &str, limit: u64) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "{what} exceeds the {} MiB inspection limit",
+            limit / (1024 * 1024)
+        ),
     )
 }
 fn hex(bytes: &[u8]) -> io::Result<usize> {
@@ -19,11 +31,11 @@ fn hex(bytes: &[u8]) -> io::Result<usize> {
 fn align(value: usize) -> io::Result<usize> {
     value.checked_add(3).map(|v| v & !3).ok_or_else(invalid)
 }
-fn bounded(reader: impl Read) -> io::Result<Vec<u8>> {
+fn bounded(reader: impl Read, what: &str, limit: u64) -> io::Result<Vec<u8>> {
     let mut bytes = vec![];
-    reader.take(LIMIT + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > LIMIT {
-        return Err(invalid());
+    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err(too_large(what, limit));
     }
     Ok(bytes)
 }
@@ -31,7 +43,10 @@ pub fn systemd(path: &Path) -> io::Result<bool> {
     Ok(features(path)?.0)
 }
 pub fn features(path: &Path) -> io::Result<(bool, bool)> {
-    let mut bytes = bounded(fs::File::open(path)?)?;
+    inspect(path, LIMIT)
+}
+fn inspect(path: &Path, limit: u64) -> io::Result<(bool, bool)> {
+    let mut bytes = bounded(fs::File::open(path)?, "Initrd file", limit)?;
     let mut result = false;
     let mut root_generator = false;
     let mut marker_target = None;
@@ -40,14 +55,24 @@ pub fn features(path: &Path) -> io::Result<(bool, bool)> {
     for _ in 0..16 {
         let mut position: usize = 0;
         if bytes.starts_with(b"\x1f\x8b") {
-            bytes = bounded(flate2::read::MultiGzDecoder::new(bytes.as_slice()))?;
+            bytes = bounded(
+                flate2::read::MultiGzDecoder::new(bytes.as_slice()),
+                "Decompressed initrd",
+                limit,
+            )?;
         } else if bytes.starts_with(b"\x28\xb5\x2f\xfd") {
-            bytes = bounded(zstd::stream::read::Decoder::new(bytes.as_slice())?)?;
+            bytes = bounded(
+                zstd::stream::read::Decoder::new(bytes.as_slice())?,
+                "Decompressed initrd",
+                limit,
+            )?;
         } else if bytes.starts_with(b"\xfd7zXZ\0") {
-            let mut output = Limited { bytes: vec![] };
-            lzma_rs::xz_decompress(&mut std::io::Cursor::new(&bytes), &mut output)
-                .map_err(|_| invalid())?;
-            bytes = output.bytes;
+            // Only streaming decoders are used: their output is bounded while
+            // decoding, not after an attacker-sized buffer already exists.
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "xz-compressed initrd inspection is not supported; use zstd or gzip",
+            ));
         }
         loop {
             let header = bytes
@@ -105,21 +130,6 @@ pub fn features(path: &Path) -> io::Result<(bool, bool)> {
         bytes = remainder[next..].to_vec();
     }
     Err(invalid())
-}
-struct Limited {
-    bytes: Vec<u8>,
-}
-impl io::Write for Limited {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.bytes.len() as u64 + bytes.len() as u64 > LIMIT {
-            return Err(invalid());
-        }
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -198,6 +208,44 @@ pub(crate) mod tests {
         assert!(systemd(&path).unwrap());
         fs::write(&path, b"not an initrd").unwrap();
         assert!(systemd(&path).is_err());
+        fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn exceeding_the_limit_is_reported_as_a_limit_not_as_corruption() {
+        let path = std::env::temp_dir().join(format!("zbm-initrd-limit-{}", std::process::id()));
+        let limit = 1024 * 1024;
+        let payload = vec![0u8; 2 * 1024 * 1024];
+        let archive = entries(&[
+            ("init", b"/lib/systemd/systemd", 0xa1ff),
+            ("blob", payload.as_slice(), 0x81a4),
+            ("TRAILER!!!", b"", 0),
+        ]);
+        // The usual case: a small file whose archive unpacks past the limit.
+        let compressed = zstd::stream::encode_all(archive.as_slice(), 1).unwrap();
+        assert!((compressed.len() as u64) < limit);
+        fs::write(&path, &compressed).unwrap();
+        assert_eq!(
+            inspect(&path, limit).unwrap_err().to_string(),
+            "Decompressed initrd exceeds the 1 MiB inspection limit"
+        );
+        assert_eq!(inspect(&path, 4 * limit).unwrap(), (true, false));
+        fs::write(&path, &archive).unwrap();
+        assert_eq!(
+            inspect(&path, limit).unwrap_err().to_string(),
+            "Initrd file exceeds the 1 MiB inspection limit"
+        );
+        fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn xz_is_refused_explicitly_instead_of_being_decoded_unbounded() {
+        let path = std::env::temp_dir().join(format!("zbm-initrd-xz-{}", std::process::id()));
+        fs::write(&path, b"\xfd7zXZ\0\0\x04").unwrap();
+        assert!(
+            systemd(&path)
+                .unwrap_err()
+                .to_string()
+                .contains("xz-compressed initrd inspection is not supported")
+        );
         fs::remove_file(path).unwrap();
     }
 }

@@ -66,9 +66,10 @@ block the operation. Boot targets are rediscovered afterward.
 
 No installed-system flag or custom Bootspec extension is required. Linux clone
 boot uses the selected dataset via the native root prefix. NixOS clone boot
-inspects the actual `/init` in a bounded newc initramfs (gzip, xz or zstd) and
-requires systemd initrd, with the Nix store in the root dataset; additional initrd
-mounts such as a separate /usr remain unsupported. The legacy
+inspects the actual `/init` in a bounded newc initramfs (uncompressed, gzip or
+zstd, up to 512 MiB as a file and unpacked; xz is refused) and requires systemd
+initrd, with the Nix store in the root dataset; additional initrd mounts such as
+a separate /usr remain unsupported. The legacy
 `programs.zbm-rs.snapshotBoot.enable` option is a compatibility no-op.
 Rollback and persistent clone/promotion do not depend on this initrd check.
 
