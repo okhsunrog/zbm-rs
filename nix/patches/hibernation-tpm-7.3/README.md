@@ -17,9 +17,10 @@ The Framework's production 7.3.7 kernel and owner-signed modules then passed
 the kernel-mechanics tests in CRB/SHA-256 VMs: the EFI/kexec probe, RAM
 restoration with rejection of a modified signature, and the compressed
 TPM-absence and retry cycle for both hibernation and suspend-then-hibernate.
-The complete enforced Secure Boot chain and the physical cycles have not been
-repeated on 7.3; the results below were measured with the 7.2.9 backport
-(patches 0001–0028).
+The owner's Framework Laptop 13 then booted the signed 7.3.7 loader and target
+with Secure Boot enabled and completed an authenticated hibernation and resume.
+The complete enforced Secure Boot chain in VMs has not been repeated on 7.3; the
+results below were measured with the 7.2.9 backport (patches 0001–0028).
 
 As of 1 November 2026, the full Linux 7.2.9 kernel and matching ZFS 2.4.4 build
 with patches 0001–0028 passed. The VM build uses a disposable public certificate and retains

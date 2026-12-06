@@ -23,7 +23,7 @@ are separate observations.
 | TPM | PCR11/PCR15 replay, read-only startup, no loader SRK/NV allocation, required absence refusal and optional absence with target checks preserved. |
 | Native OS TPM setup | The NixOS fixture creates its own SRK and initializes native v261 NvPCRs without masks or loader-policy conflicts. |
 | Experimental authenticated hibernation | Linux 7.2.9 through patch 0028 restored RAM and created the next image with CRB/SHA-256 and TIS/dual-bank TPMs, LUKS2 swap and ZFS. Signature-trailer/payload tampering and TPM clear were rejected before pool import; consumed attempts remained protected on the next boot. The complete OVMF Secure Boot/PE/IMA/CMS enforced loader-to-target chain restored RAM and created the next image. |
-| Linux 7.3 port | The production Linux 7.3.7 kernel with the 20-patch series and owner-signed modules passed the CRB/SHA-256 EFI/kexec probe, RAM restoration with rejection of a modified signature, and the compressed TPM-absence/retry cycle for hibernation and suspend-then-hibernate. The other authenticated-hibernation rows, the complete enforced chain and the physical cycles were measured on 7.2.9. |
+| Linux 7.3 port | The production Linux 7.3.7 kernel with the 20-patch series and owner-signed modules passed the CRB/SHA-256 EFI/kexec probe, RAM restoration with rejection of a modified signature, and the compressed TPM-absence/retry cycle for hibernation and suspend-then-hibernate. The other authenticated-hibernation rows and the complete enforced chain were measured on 7.2.9; the physical 7.3.7 cycle is described below. |
 | TPM interruption and repeat cycles | CRB/SHA-256 restored the same RAM session three times. Unavailable TPM stopped resume before pool import without consuming the image; restoring TPM and the clean initramfs allowed retry and another complete cycle, retaining the original boot ID, RAM data and target kexec prohibition. |
 | Compressed authenticated images | CRB/SHA-256 passed three restorations with default compression and TPM-absence/retry. The separate full Secure Boot/PE/IMA/CMS chain passed all seven checks with compression too. Actual compression/decompression messages were asserted, rather than inferred from configuration. |
 | Suspend-then-hibernate | Encrypted ZFS/LUKS2 fixture passed preparation refusal, byte-preserving activation refusal for pending images, early wake, failed-hibernation suspend fallback and two successive timed RAM restorations. The Linux 7.2.9 CRB/SHA-256 variant with runtime systemd 262.1 and compression also passed TPM absence/refusal/retry and a subsequent direct cycle (four authenticated restorations total). These use real s2idle with injected ACPI power-button wakes. |
@@ -42,7 +42,8 @@ its physical validation applies to the explicit experimental deployment below. S
 ## Physical Framework validation (2026-11-01)
 
 The owner's Framework Laptop 13 (Intel Core Ultra Series 1) runs NixOS with
-encrypted ZFS, dedicated LUKS2 swap and the patched Linux 7.2.9 kernel.
+encrypted ZFS and dedicated LUKS2 swap. These checks used the patched Linux
+7.2.9 kernel.
 
 - The signed enforced zbm-rs image booted with firmware Secure Boot enabled and
   loaded the selected NixOS specialisation.
@@ -52,6 +53,11 @@ encrypted ZFS, dedicated LUKS2 swap and the patched Linux 7.2.9 kernel.
   `systemctl hibernate` and the desktop shell. The kernel reported
   `Restored authenticated NULL-primary context` and
   `Hibernation image restored successfully`; ZFS reported healthy pools afterward.
+
+On 6 December 2026 the same laptop booted the signed Linux 7.3.7 loader and
+target with Secure Boot enabled and completed one direct hibernation and resume.
+The boot ID was unchanged, the kernel reported
+`Restored authenticated NULL-primary context` and ZFS reported healthy pools.
 
 These results describe the installed Framework deployment. The VM negative tests
 and the broader acceptance matrix below retain their separately stated scope.
