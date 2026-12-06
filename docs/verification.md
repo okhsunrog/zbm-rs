@@ -58,6 +58,10 @@ On 6 December 2026 the same laptop booted the signed Linux 7.3.7 loader and
 target with Secure Boot enabled and completed one direct hibernation and resume.
 The boot ID was unchanged, the kernel reported
 `Restored authenticated NULL-primary context` and ZFS reported healthy pools.
+The owner then hibernated again and discarded the saved session from the
+loader menu. The system cold-booted with a new boot ID, the target kernel
+reported `PM: Image not found`, and the pools were healthy. A further
+hibernation and resume from that boot succeeded as well.
 
 These results describe the installed Framework deployment. The VM negative tests
 and the broader acceptance matrix below retain their separately stated scope.
