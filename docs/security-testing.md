@@ -53,6 +53,15 @@ first successful RAM restore before creating the negative image. The optional
 `restoreBeforeNegative = false` is only for isolated diagnosis; its result is
 named `negative-only` and does not establish repeated hibernation.
 
+For the x86-64 relocation regression, set `requireMovedHandoff = true` on
+`lib.mkTpmHibernationTest`. It requires different `TPMResume` addresses on
+the saving and restoring firmware boots, followed by authenticated context
+import and the original boot ID. A stable OVMF allocation fails this test.
+Use a disposable fixture that overallocates the EFI stub's ACPI pool buffer
+by a fixed size on both boots and varies the aligned offset of the published
+table within it. Keep the allocation size and firmware E820 map identical.
+The separate firmware-map probe still requires exact E820 equality.
+
 `compressedImage = true` with `negativeCase = "tpm-unavailable"` additionally
 exercises three restorations with the kernel's default image compression. It
 asserts actual compression/decompression messages. The raw unsigned-snapshot

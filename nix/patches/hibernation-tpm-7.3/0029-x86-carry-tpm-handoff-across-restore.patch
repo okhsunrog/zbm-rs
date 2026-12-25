@@ -1,0 +1,255 @@
+Subject: [PATCH] x86/hibernate: carry the current TPM handoff through restore_image
+
+The EFI stub's pool allocation can move even when the firmware E820 map
+is identical. Do not read the old allocation or write to an address from
+the image. Pass the restore kernel's read-only EFI address in %r10 across
+the page-copy loop, next to the jump address and CR3. The image kernel
+stores it after switching page tables, before restoring the saved %r10.
+
+Require a distinct signed header for this ABI. Preserve the old NULL name,
+whole-image authentication and fresh AK audit. Retire the address after
+device resume, including when no TPM claimed the handoff. Further saves
+need only the new TPM context. Only a fresh boot can export a handoff.
+Other architectures retain the v2 address check.
+
+---
+ arch/x86/power/hibernate_asm_64.S   |  8 +++++++
+ drivers/char/tpm/tpm2-sessions.c    |  4 ++++
+ drivers/firmware/efi/tpm-security.c | 18 ++++++++++++---
+ include/linux/efi.h                 |  5 +++++
+ kernel/power/hibernate.c            |  2 ++
+ kernel/power/hibernate_tpm.c        | 44 ++++++++++++++++++++++++++++++++-----
+ kernel/power/power.h                |  6 +++++
+ 7 files changed, 79 insertions(+), 8 deletions(-)
+
+diff --git a/arch/x86/power/hibernate_asm_64.S b/arch/x86/power/hibernate_asm_64.S
+index c73be0a..5c3df27 100644
+--- a/arch/x86/power/hibernate_asm_64.S
++++ b/arch/x86/power/hibernate_asm_64.S
+@@ -39,6 +39,10 @@ SYM_FUNC_START(restore_registers)
+ 	movq	%rcx, %cr3
+ 	movq	%rax, %cr4;  # turn PGE back on
+ 
++#ifdef CONFIG_HIBERNATION_TPM_SIGNATURE
++	/* Image page tables are live. Overwrite the slot before restoring %r10. */
++	movq	%r10, tpm_resume_incoming(%rip)
++#endif
+ 	/* We don't restore %rax, it must be 0 anyway */
+ 	movq	$saved_context, %rax
+ 	movq	pt_regs_sp(%rax), %rsp
+@@ -104,6 +108,10 @@ SYM_FUNC_START(restore_image)
+ 	/* prepare to jump to the image kernel */
+ 	movq	restore_jump_address(%rip), %r8
+ 	movq	restore_cr3(%rip), %r9
++#ifdef CONFIG_HIBERNATION_TPM_SIGNATURE
++	/* Keep the verified boot's table in %r10 across the entire PBE loop. */
++	movq	efi_tpm_resume(%rip), %r10
++#endif
+ 
+ 	/* prepare to switch to temporary page tables */
+ 	movq	temp_pgt(%rip), %rax
+diff --git a/drivers/char/tpm/tpm2-sessions.c b/drivers/char/tpm/tpm2-sessions.c
+index 10764cc..fb91b04 100644
+--- a/drivers/char/tpm/tpm2-sessions.c
++++ b/drivers/char/tpm/tpm2-sessions.c
+@@ -1610,6 +1610,10 @@ void tpm2_hibernate_import(struct tpm_chip *chip)
+ {
+ 	struct linux_efi_tpm_resume *resume;
+ 
++	/* Never consume an outgoing handoff during ordinary sleep or recovery. */
++	if (IS_ENABLED(CONFIG_X86_64) && (!tpm_resume_incoming ||
++					 tpm_resume_incoming == EFI_INVALID_TABLE_ADDR))
++		return;
+ 	if (!(chip->flags & TPM_CHIP_FLAG_TPM2) ||
+ 	    (chip->flags & TPM_CHIP_FLAG_DISABLE))
+ 		return;
+diff --git a/drivers/firmware/efi/tpm-security.c b/drivers/firmware/efi/tpm-security.c
+index 922a136..2c48729 100644
+--- a/drivers/firmware/efi/tpm-security.c
++++ b/drivers/firmware/efi/tpm-security.c
+@@ -19,15 +19,27 @@ unsigned long __initdata efi_pcr5_log = EFI_INVALID_TABLE_ADDR;
+ bool kernel_tpm_security_available __ro_after_init;
+ 
+ #ifdef CONFIG_HIBERNATION_TPM_SIGNATURE
+-unsigned long __ro_after_init efi_tpm_resume = EFI_INVALID_TABLE_ADDR;
++__visible unsigned long __ro_after_init efi_tpm_resume = EFI_INVALID_TABLE_ADDR;
++
++#ifdef CONFIG_X86_64
++/*
++ * Only restore_registers supplies this address. Zero before the first
++ * restore, EFI_INVALID_TABLE_ADDR after the device resume phase. The
++ * original, read-only EFI pointer is stale in either restored state.
++ */
++__visible unsigned long tpm_resume_incoming;
++#endif
+ 
+ struct linux_efi_tpm_resume *efi_tpm_resume_map(void)
+ {
+ 	struct linux_efi_tpm_resume *resume;
++	unsigned long addr = efi_tpm_resume;
+ 
+-	if (efi_tpm_resume == EFI_INVALID_TABLE_ADDR)
++	if (tpm_resume_incoming)
++		addr = tpm_resume_incoming;
++	if (!addr || addr == EFI_INVALID_TABLE_ADDR)
+ 		return NULL;
+-	resume = memremap(efi_tpm_resume, sizeof(*resume), MEMREMAP_WB);
++	resume = memremap(addr, sizeof(*resume), MEMREMAP_WB);
+ 	if (!resume)
+ 		return NULL;
+ 	if (resume->magic != LINUX_EFI_TPM_RESUME_MAGIC ||
+diff --git a/include/linux/efi.h b/include/linux/efi.h
+index c9ca0c4..90d021d 100644
+--- a/include/linux/efi.h
++++ b/include/linux/efi.h
+@@ -679,6 +679,11 @@ struct linux_efi_tpm_resume {
+ 
+ #ifdef CONFIG_HIBERNATION_TPM_SIGNATURE
+ extern unsigned long efi_tpm_resume;
++#ifdef CONFIG_X86_64
++extern unsigned long tpm_resume_incoming;
++#else
++#define tpm_resume_incoming 0UL
++#endif
+ struct linux_efi_tpm_resume *efi_tpm_resume_map(void);
+ #endif
+ 
+diff --git a/kernel/power/hibernate.c b/kernel/power/hibernate.c
+index 6942e90..a6406e7 100644
+--- a/kernel/power/hibernate.c
++++ b/kernel/power/hibernate.c
+@@ -463,6 +463,8 @@ int hibernation_snapshot(int platform_mode)
+ 
+ 	msg = in_suspend ? (error ? PMSG_RECOVER : PMSG_THAW) : PMSG_RESTORE;
+ 	dpm_resume(msg);
++	if (!in_suspend && !error)
++		hibernate_tpm_finish_restore();
+ 
+ 	if (error || !in_suspend)
+ 		pm_restore_gfp_mask();
+diff --git a/kernel/power/hibernate_tpm.c b/kernel/power/hibernate_tpm.c
+index 669540b..0f66d65 100644
+--- a/kernel/power/hibernate_tpm.c
++++ b/kernel/power/hibernate_tpm.c
+@@ -26,11 +26,18 @@
+ #include "power.h"
+ 
+ #define HIB_TPM_SIG_MAGIC	"LNXHSIG1"
++/* A v2 image would ignore %r10 and follow its stale EFI pointer. */
++#ifdef CONFIG_X86_64
++#define HIB_TPM_HEADER_MAGIC	"LNXHPV03"
++#else
+ #define HIB_TPM_HEADER_MAGIC	"LNXHPV02"
++#endif
+ 
+ struct hib_tpm_header {
+ 	u8 magic[8];
++#ifndef CONFIG_X86_64
+ 	u64 handoff_address;
++#endif
+ 	struct tpm2_key_provenance provenance;
+ 	u8 null_name[TPM2_NAME_SIZE];
+ };
+@@ -54,7 +61,9 @@ static bool hib_tpm_key_valid;
+ /* The public key shown to have been created by the kernel, on restore */
+ static struct tpm2_kernel_key_identity hib_tpm_identity;
+ static u8 hib_tpm_null_name[TPM2_NAME_SIZE];
++#ifndef CONFIG_X86_64
+ static u64 hib_tpm_handoff_address;
++#endif
+ static bool hib_tpm_header_ok;
+ 
+ void hibernate_tpm_clear_handoff(void)
+@@ -69,6 +78,18 @@ void hibernate_tpm_clear_handoff(void)
+ 	memunmap(resume);
+ }
+ 
++#ifdef CONFIG_X86_64
++void hibernate_tpm_finish_restore(void)
++{
++	/* pm_test may return from the freeze path without ever restoring RAM. */
++	if (!tpm_resume_incoming || tpm_resume_incoming == EFI_INVALID_TABLE_ADDR)
++		return;
++	/* Also wipe an unclaimed handoff if no matching TPM resumed. */
++	hibernate_tpm_clear_handoff();
++	tpm_resume_incoming = EFI_INVALID_TABLE_ADDR;
++}
++#endif
++
+ static struct tpm_chip *hib_tpm_get_chip(void)
+ {
+ 	struct tpm_chip *chip = tpm_default_chip();
+@@ -132,7 +153,9 @@ static int hib_tpm_begin(void *data, size_t size)
+ 	rc = tpm2_kernel_key_create(chip, &hib_tpm_key, &header->provenance);
+ 	if (!rc) {
+ 		memcpy(header->magic, HIB_TPM_HEADER_MAGIC, sizeof(header->magic));
++#ifndef CONFIG_X86_64
+ 		header->handoff_address = efi_tpm_resume;
++#endif
+ 		memcpy(header->null_name, chip->null_key_name,
+ 		       sizeof(header->null_name));
+ 	}
+@@ -225,7 +248,9 @@ static int hib_tpm_check_header(const void *data, size_t size)
+ 
+ 	/* Trusted only after the whole-image signature has also verified. */
+ 	memcpy(hib_tpm_null_name, header->null_name, sizeof(hib_tpm_null_name));
++#ifndef CONFIG_X86_64
+ 	hib_tpm_handoff_address = header->handoff_address;
++#endif
+ 	hib_tpm_header_ok = true;
+ 	return 0;
+ }
+@@ -252,11 +277,17 @@ static int hib_tpm_verify(const u8 *digest, const void *trailer, size_t size)
+ 					     sig->r, sig->s);
+ 	if (rc)
+ 		return rc;
+-	/* E820 equality alone does not bind an object's offset within a pool. */
++#ifdef CONFIG_X86_64
++	/* Only a fresh restore kernel can vouch for its boot's EFI table. */
++	if (tpm_resume_incoming)
++		return -EKEYREJECTED;
++#else
++	/* Architectures without register transfer still need a fixed address. */
+ 	if (hib_tpm_handoff_address != efi_tpm_resume) {
+ 		pr_err("TPM resume handoff table moved across firmware boots\n");
+ 		return -EKEYREJECTED;
+ 	}
++#endif
+ 	chip = hib_tpm_get_chip();
+ 	if (!chip)
+ 		return -ENODEV;
+@@ -292,10 +323,13 @@ bool hibernate_tpm_available(void)
+ 
+ 	if (!kernel_tpm_security_available)
+ 		return false;
+-	resume = efi_tpm_resume_map();
+-	if (!resume)
+-		return false;
+-	memunmap(resume);
++	/* Signing another image needs no access to the previous boot's table. */
++	if (tpm_resume_incoming != EFI_INVALID_TABLE_ADDR) {
++		resume = efi_tpm_resume_map();
++		if (!resume)
++			return false;
++		memunmap(resume);
++	}
+ 
+ 	chip = tpm_default_chip();
+ 	if (!chip)
+diff --git a/kernel/power/power.h b/kernel/power/power.h
+index 95b111a..fe81565 100644
+--- a/kernel/power/power.h
++++ b/kernel/power/power.h
+@@ -206,6 +206,12 @@ static inline bool hibernate_tpm_available(void) { return false; }
+ static inline void hibernate_tpm_clear_handoff(void) { }
+ #endif
+ 
++#if defined(CONFIG_HIBERNATION_TPM_SIGNATURE) && defined(CONFIG_X86_64)
++extern void hibernate_tpm_finish_restore(void);
++#else
++static inline void hibernate_tpm_finish_restore(void) { }
++#endif
++
+ extern bool hibernate_acquire(void);
+ extern void hibernate_release(void);
+ 

@@ -1,4 +1,4 @@
-# Linux 7.3: the TPM hibernation RFC and three compatibility fixes. 7.3 already
+# Linux 7.3: the TPM hibernation RFC and four compatibility fixes. 7.3 already
 # contains the TPM header and tpm_buf prerequisites the 7.2 backport carried.
 # Experimental and opt-in; see patches/hibernation-tpm-7.3/README.md.
 # Isolate each public patch from the surrounding flake path. A loader/UI/doc
@@ -26,4 +26,5 @@ map (entry: entry // {
   { name = "0026-efi-preserve-initrd-table-across-kexec"; patch = ./patches/hibernation-tpm-7.3/0026-efi-preserve-initrd-table-across-kexec.patch; }
   { name = "0027-efi-x86-preserve-hibernation-memory-topology"; patch = ./patches/hibernation-tpm-7.3/0027-efi-x86-preserve-hibernation-memory-topology.patch; }
   { name = "0028-tpm-preserve-authenticated-context-across-resume"; patch = ./patches/hibernation-tpm-7.3/0028-tpm-preserve-authenticated-context-across-resume.patch; }
+  { name = "0029-x86-carry-tpm-handoff-across-restore"; patch = ./patches/hibernation-tpm-7.3/0029-x86-carry-tpm-handoff-across-restore.patch; }
 ]

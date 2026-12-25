@@ -389,10 +389,21 @@ exception or interpret a successful LUKS unlock as authenticated memory.
 The first successful restore exposed a repeat-cycle defect: restored RAM held
 the previous TPM boot's cached NULL-primary context. The experimental backend
 `linux-tpm-signature-v2` adds a one-shot context handoff through reserved EFI ACPI
-memory excluded from the RAM image. The signed `LNXHPV02` image header binds
-the original NULL name and the physical handoff address. Full image verification
-and an exact address match must precede handoff preparation; matching E820 ranges
-alone does not bind an allocation's offset within an EFI pool.
+memory excluded from the RAM image. The EFI allocator can move that table
+between boots even if the firmware E820 map is identical.
+
+On x86-64 the signed `LNXHPV03` header binds the original NULL name and
+identifies the register handoff ABI. The restore kernel exports only to its
+own validated EFI table. `restore_image` keeps that physical address in
+`%r10` across the page-copy loop. Once the image's page tables are active,
+`restore_registers` stores it in the image kernel before restoring the saved
+`%r10`. The address never comes from swap. Device resume retires the slot
+even if no TPM claimed it. Later saves use the imported context and never
+map the stale boot pointer. Only a fresh kernel can initiate another restore.
+
+The x86-64 verifier rejects `LNXHPV02` images because their restore code
+would ignore the register. Other architectures still use v2 and require
+address equality. The firmware E820 check and the EFI table format are unchanged.
 
 Copying a fresh context alone would introduce an unauthenticated trust step.
 The verifier therefore challenges the same AK that authenticated the saved
@@ -403,7 +414,7 @@ RAM restoration, TPM resume imports it only when the old cached NULL identity
 matches the signed original name, consumes it once, and wipes the handoff.
 New kexec initialization and abandoned restoration clear it too. In-session
 reset detection stays enabled; stale hardware handles are not flushed against
-the new TPM context. Runtime checks passed on disposable CRB and TIS TPMs. This
+the new TPM context. This
 is a local experimental extension, not an upstream-approved change or a solution
 to all physical TPM bus attacks and cold-boot trust assumptions.
 

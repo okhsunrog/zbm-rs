@@ -9,9 +9,9 @@ use Sean Rhodes's userspace encrypted-snapshot series.
 
 The series moved from Linux 7.2.9 to 7.3 on 5 December 2026. Linux 7.3 already
 contains the TPM header and `tpm_buf` prerequisites, so the former patches
-0001–0007 and the 7.2-only fix 0025 are gone; the remaining 20 patches keep
-their numbers. They apply cleanly to Linux 7.3.7, and the compilation preflight,
-the full kernel build and the matching ZFS 2.4.5 module build pass.
+0001–0007 and the 7.2-only fix 0025 are gone. The 20 patches through 0028
+kept their numbers. They applied cleanly to Linux 7.3.7, and the compilation
+preflight, the full kernel build and the matching ZFS 2.4.5 module build passed.
 
 The Framework's production 7.3.7 kernel and owner-signed modules then passed
 the kernel-mechanics tests in CRB/SHA-256 VMs: the EFI/kexec probe, RAM
@@ -103,14 +103,22 @@ table allocation, the final memory-map buffer occupied a separate, moving ACPI
 range in the failing VM. No CRC bypass, fixed-address workaround or relaxed
 memory-map option is used.
 
-`0028` is a local authenticated-context extension, not part of Garrett's RFC.
+`0028` and `0029` implement a local authenticated-context extension.
 It transfers the current NULL-primary context through reserved EFI ACPI memory
 after full RAM-image verification. The signed image binds the original NULL
-name and exact handoff address. A fresh nonce challenge to the original
+name. A fresh nonce challenge to the original
 provenance AK authenticates the audit transcript for NULL CreatePrimary before
 the handoff becomes ready. TPM resume checks the old identity, consumes the
 context once and wipes it; abandoned handoffs are cleared. It does not disable
-in-session TPM reset detection. The format is `LNXHPV02` and the build contract
+in-session TPM reset detection.
+
+`0029` replaces the fixed-address requirement on x86-64. EFI can move the
+table inside an unchanged ACPI range. The restore kernel carries its own
+table address in `%r10` through the copy loop. The image kernel consumes it
+during device resume and retires the slot. Its signed header is `LNXHPV03`
+so a kernel expecting the old ABI cannot be resumed accidentally. Other
+architectures retain `LNXHPV02` and the address check. The EFI table and
+boot record are unchanged. The build contract
 requires backend `linux-tpm-signature-v2`, context-handoff protocol 1. See
 [the trust boundary](../../../docs/hibernation-design.md#kernel-roles-and-authenticated-memory).
 
@@ -139,7 +147,7 @@ must remain outside Git and the Nix store.
 
 An optional early compile check can be constructed by importing
 `nix/check-tpm-hibernation-compile.nix` with `{ kernel = kernelPackages.kernel; }`.
-It uses the real configuration/toolchain and compiles only TPM, EFI and power,
+It uses the real configuration/toolchain and compiles TPM, EFI, power and x86 restore code,
 without treating the default `bzImage` build flag as an additional target.
 
 `lib.mkTpmHibernationProbe` accepts `kernelPackages`, a public `signedKernel`

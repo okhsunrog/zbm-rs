@@ -19,7 +19,7 @@ kernel.overrideAttrs (_: {
     done
     grep -Fx '# CONFIG_TPM_HIBERNATE_INSECURE is not set' "$buildRoot/.config"
     make "''${makeFlags[@]}" -j "$NIX_BUILD_CORES" \
-      drivers/char/tpm/ drivers/firmware/efi/ kernel/power/
+      arch/x86/power/ drivers/char/tpm/ drivers/firmware/efi/ kernel/power/
     runHook postBuild
   '';
   preInstall = "";
@@ -27,8 +27,9 @@ kernel.overrideAttrs (_: {
     mkdir -p "$out"
     cp "$buildRoot/.config" "$out/config"
     mkdir -p "$dev"
-    (cd "$buildRoot" && find drivers/char/tpm drivers/firmware/efi kernel/power -name '*.o' -type f | sort) > "$out/compiled-objects"
+    (cd "$buildRoot" && find arch/x86/power drivers/char/tpm drivers/firmware/efi kernel/power -name '*.o' -type f | sort) > "$out/compiled-objects"
     test -s "$out/compiled-objects"
+    grep -Fx arch/x86/power/hibernate_asm_64.o "$out/compiled-objects"
   '';
   postInstall = "";
   preFixup = "";

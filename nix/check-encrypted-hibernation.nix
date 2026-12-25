@@ -3,7 +3,7 @@
   tpmDeviceModel ? "tpm-crb", negativeCase ? "signature",
   tpmBanks ? [ "sha1" "sha256" ], credentialPoolGuid ? "42",
   targetSigning ? null, enforcedTarget ? false, secretSource ? null,
-  restoreBeforeNegative ? true, compressedImage ? false,
+  restoreBeforeNegative ? true, compressedImage ? false, requireMovedHandoff ? false,
   sleepOperation ? "hibernate", extraTargetModules ? [] }:
 let
   authenticated = kernelPackages != null;
@@ -183,13 +183,15 @@ assert builtins.elem negativeCase [ "signature" "payload" "tpm-reset" "tpm-unava
 assert negativeCase != "cold-unavailable" || authenticated;
 assert !compressedImage || (authenticated && negativeCase == "tpm-unavailable");
 assert restoreBeforeNegative || authenticated;
+assert !requireMovedHandoff || (authenticated && restoreBeforeNegative && !coldOnly);
 assert builtins.elem sleepOperation [ "hibernate" "suspend-then-hibernate" ];
 assert tpmBanks != [] && pkgs.lib.unique tpmBanks == tpmBanks
   && builtins.all (bank: builtins.elem bank [ "sha1" "sha256" ]) tpmBanks;
 (pkgs.testers.runNixOSTest {
   name = (if authenticated then "zbm-authenticated-hibernation-${tpmDeviceModel}-${pkgs.lib.concatStringsSep "-" tpmBanks}-${negativeCase}${pkgs.lib.optionalString (!restoreBeforeNegative) "-negative-only"}${pkgs.lib.optionalString compressedImage "-compressed"}"
     else if coldOnly then "zbm-encrypted-cold-disabled" else "zbm-encrypted-hibernation")
-    + pkgs.lib.optionalString composite "-suspend-then-hibernate";
+    + pkgs.lib.optionalString composite "-suspend-then-hibernate"
+    + pkgs.lib.optionalString requireMovedHandoff "-moved-handoff";
   globalTimeout = 1200;
   nodes.machine = { lib, config, ... }: {
     imports = [ protectedProfile ];
@@ -299,6 +301,17 @@ assert tpmBanks != [] && pkgs.lib.unique tpmBanks == tpmBanks
     ${pkgs.lib.optionalString (!coldOnly) ''
     machine.succeed("test $(cat /sys/power/resume) = $(lsblk -dn -o MAJ:MIN /dev/mapper/resume-swap); grep -qw disk /sys/power/state")
     before = machine.succeed("cat /proc/sys/kernel/random/boot_id").strip()
+    ${pkgs.lib.optionalString requireMovedHandoff ''
+    import re
+    def handoff_address():
+        log = machine.succeed("dmesg | grep 'efi:.*TPMResume='")
+        match = re.search(r"TPMResume=(0x[0-9a-f]+)", log)
+        assert match is not None, log
+        address = int(match[1], 16)
+        assert address not in (0, 2**64 - 1), log
+        return address
+    saved_table = handoff_address()
+    ''}
     machine.succeed("printf preserved-in-ram > /run/resume-proof; echo 67108864 > /sys/power/image_size")
     status_command = "${loader}/bin/zbm-rs --resume-status-config ${resumeConfig}"
     record_command = "${targetConfig.systemd.services.systemd-hibernate.preStart}"
@@ -327,6 +340,11 @@ assert tpmBanks != [] && pkgs.lib.unique tpmBanks == tpmBanks
     machine.wait_for_unit("multi-user.target")
     machine.succeed("test $(hostname) != resume-target; test ! -e /dev/mapper/resume-swap; ! zpool list -H -o name | grep -qx testpool")
     machine.succeed("test $(cat /proc/sys/kernel/kexec_load_disabled) = 0")
+    ${pkgs.lib.optionalString requireMovedHandoff ''
+    # The target inherits this firmware configuration table through kexec.
+    restore_table = handoff_address()
+    assert saved_table != restore_table, (saved_table, restore_table, "fixture did not move TPMResume")
+    ''}
     machine.succeed(load)
     machine.execute("systemctl --no-block kexec", check_return=False)
     # The target's shell resumes too; it does not emit a new boot handshake.
